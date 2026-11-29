@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Chat Companion for OmeTV",
+  "version": "1.0.0",
+  "description": "Keyboard controls, country preferences, and private chat statistics.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup/index.html" },
+  "content_scripts": [{
+    "matches": ["https://ome.tv/*", "https://www.ome.tv/*", "https://ometv.com/*", "https://www.ometv.com/*"],
+    "js": ["settings.js", "content/ometv-page.js", "content/session.js"]
+  }]
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat Companion for OmeTV</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="../settings.js" defer></script>
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <header><h1>Chat Companion</h1><span id="country">No active chat</span></header>
+  <main>
+    <dl class="stats">
+      <div><dt>Current chat</dt><dd id="timer">0:00</dd></div>
+      <div><dt>Completed</dt><dd id="total">0</dd></div>
+      <div><dt>Avg. duration</dt><dd id="average">0:00</dd></div>
+    </dl>
+    <section>
+      <h2>Country counts</h2>
+      <ul id="counts"><li>No completed chats</li></ul>
+    </section>
+    <form id="settings">
+      <h2>Chat controls</h2>
+      <div class="keys">
+        <label>Next key<input name="next" readonly></label>
+        <label>Stop key<input name="stop" readonly></label>
+      </div>
+      <p class="hint">Focus a key field, then press the key you want.</p>
+      <label class="switch"><input type="checkbox" name="autoSkip"> Enable auto-skip</label>
+      <label class="switch"><input type="checkbox" name="paused"> Pause auto-skip</label>
+      <label>Country filter
+        <select name="mode">
+          <option value="block">Skip listed countries</option>
+          <option value="allow">Only allow listed countries</option>
+        </select>
+      </label>
+      <label>Countries<textarea name="countries" rows="2" placeholder="One country per line"></textarea></label>
+      <button type="submit" class="primary">Save controls</button>
+    </form>
+    <footer>
+      <button type="button" id="export">Export CSV</button>
+      <button type="button" id="clear">Clear history</button>
+    </footer>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>
