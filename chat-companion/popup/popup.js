@@ -117,8 +117,15 @@ function saveSettings() {
     status.textContent = 'Choose different keys for Next and Stop.';
     return;
   }
-  const countries = [...new Set(fields.countries.value.split(/[\n,]+/)
-    .map(name => name.trim().slice(0, 80).toLowerCase()).filter(Boolean))];
+  const names = fields.countries.value.split(/[\n,]+/).map(name => name.trim()).filter(Boolean);
+  const entries = names.map(name => ({ name, code: companionCountries.codeFor(name) }));
+  const invalid = entries.find(entry => !entry.code);
+  if (invalid) {
+    status.textContent = `Country not recognized: ${invalid.name.slice(0, 80)}. Choose it from the list.`;
+    return;
+  }
+  const countries = [...new Set(entries.map(entry => entry.code))];
+  fields.countries.value = countries.map(companionCountries.nameFor).join('\n');
   return writeSettings({
     ...savedSettings,
     next: fields.next.value, stop: fields.stop.value, mode: fields.mode.value,
@@ -147,6 +154,19 @@ for (const [button, action] of [[nextButton, 'next'], [stopButton, 'stop']]) {
   button.addEventListener('click', () => sendControl(action));
 }
 period.addEventListener('change', showHistory);
+
+const countryPicker = document.querySelector('#country-picker');
+for (const { code, name } of companionCountries.options) countryPicker.add(new Option(name, code));
+countryPicker.addEventListener('change', () => {
+  const code = countryPicker.value;
+  if (!code) return;
+  const names = fields.countries.value.split(/[\n,]+/).map(name => name.trim()).filter(Boolean);
+  if (!names.some(name => companionCountries.codeFor(name) === code)) {
+    names.push(companionCountries.nameFor(code));
+    fields.countries.value = names.join('\n');
+  }
+  countryPicker.value = '';
+});
 
 for (const id of ['overview', 'settings']) {
   document.querySelector(`#${id}-tab`).addEventListener('click', () => {
@@ -190,7 +210,10 @@ document.querySelector('#export').addEventListener('click', () => {
   history = saved.history || {};
   for (const name of ['next', 'stop', 'mode']) fields[name].value = savedSettings[name];
   fields.autoSkip.checked = savedSettings.autoSkip;
-  fields.countries.value = savedSettings.countries.join('\n');
+  fields.countries.value = savedSettings.countries.map(name => {
+    const code = companionCountries.codeFor(name);
+    return code ? companionCountries.nameFor(code) : name;
+  }).join('\n');
   showHistory();
   refreshFilter();
   chrome.storage.onChanged.addListener((changes, area) => {

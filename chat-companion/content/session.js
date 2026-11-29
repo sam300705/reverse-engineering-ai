@@ -1,7 +1,13 @@
 (async () => {
   const defaults = companionDefaults;
   let settings = { ...defaults };
+  let configuredCountries = new Set();
   let chat;
+
+  function updateSettings(saved) {
+    settings = { ...defaults, ...saved };
+    configuredCountries = new Set(settings.countries.map(companionCountries.codeFor).filter(Boolean));
+  }
   let scheduled = false;
 
   function finish() {
@@ -16,7 +22,7 @@
   }
 
   function refresh() {
-    const { marker, country } = ometvPage.read();
+    const { marker, country, countryCode } = ometvPage.read();
     if (!marker) {
       finish();
       return;
@@ -26,8 +32,8 @@
       chat = { marker, started: Date.now(), country, advanced: false };
     }
     if (country) chat.country = country;
-    if (!country || !settings.autoSkip || settings.paused || chat.advanced || !settings.countries.length) return;
-    const listed = settings.countries.some(name => name.toLowerCase() === country.toLowerCase());
+    if (!countryCode || !settings.autoSkip || settings.paused || chat.advanced || !configuredCountries.size) return;
+    const listed = configuredCountries.has(countryCode);
     if (settings.mode === 'allow' ? !listed : listed) advance('next');
   }
 
@@ -49,12 +55,12 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings) {
-      settings = { ...defaults, ...changes.settings.newValue };
+      updateSettings(changes.settings.newValue);
       schedule();
     }
   });
   const saved = await chrome.storage.local.get('settings');
-  settings = { ...defaults, ...saved.settings };
+  updateSettings(saved.settings);
 
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.repeat || event.isComposing ||
@@ -81,7 +87,7 @@
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     subtree: true, childList: true, characterData: true,
-    attributes: true, attributeFilter: ['class', 'hidden', 'style', 'disabled', 'aria-disabled']
+    attributes: true, attributeFilter: ['class', 'hidden', 'style', 'disabled', 'aria-disabled', 'data-tr']
   });
   addEventListener('pagehide', finish);
   addEventListener('pageshow', schedule);

@@ -22,9 +22,9 @@
 
     if (!latest?.matches(selectors.connected)) return {};
     const label = latest.querySelector(selectors.country);
-    const name = visible(label) ? label.textContent.trim().replace(/^country[\s:_-]+/i, '') : '';
-    const country = /^(unknown|loading|n\/a|[-—])?$/i.test(name) ? '' : name.slice(0, 80);
-    return { marker: latest, country };
+    const countryCode = visible(label) ? companionCountries.fromLabel(label) : '';
+    const country = countryCode ? companionCountries.nameFor(countryCode) : '';
+    return { marker: latest, country, countryCode };
   }
 
   function findControl(action) {
