@@ -27,14 +27,18 @@
     return { marker: latest, country };
   }
 
-  function click(action) {
-    const button = [...document.querySelectorAll(selectors[action])].find(element =>
+  function findControl(action) {
+    return [...document.querySelectorAll(selectors[action])].find(element =>
       visible(element) && !element.matches(':disabled, .disabled, [aria-disabled="true"]')
     );
+  }
+
+  function click(action) {
+    const button = findControl(action);
     if (!button) return false;
     button.click();
     return true;
   }
 
-  globalThis.ometvPage = { read, click };
+  globalThis.ometvPage = { read, click, canClick: action => Boolean(findControl(action)) };
 })();

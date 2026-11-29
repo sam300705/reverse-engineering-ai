@@ -26,7 +26,7 @@
       chat = { marker, started: Date.now(), country, advanced: false };
     }
     if (country) chat.country = country;
-    if (!country || !settings.autoSkip || settings.paused || chat.advanced) return;
+    if (!country || !settings.autoSkip || settings.paused || chat.advanced || !settings.countries.length) return;
     const listed = settings.countries.some(name => name.toLowerCase() === country.toLowerCase());
     if (settings.mode === 'allow' ? !listed : listed) advance('next');
   }
@@ -68,7 +68,15 @@
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.type === 'current-chat') {
-      respond(chat ? { country: chat.country, started: chat.started } : null);
+      respond({
+        chat: chat ? { country: chat.country, started: chat.started } : null,
+        canNext: Boolean(chat) && ometvPage.canClick('next'),
+        canStop: ometvPage.canClick('stop')
+      });
+    }
+    if (message.type === 'popup-control' && sender.url === chrome.runtime.getURL('popup/index.html')) {
+      const canAct = message.action === 'stop' || (message.action === 'next' && chat);
+      respond({ ok: Boolean(canAct && advance(message.action)) });
     }
   });
   new MutationObserver(schedule).observe(document.documentElement, {

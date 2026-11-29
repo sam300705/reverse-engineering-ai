@@ -1,20 +1,37 @@
 const form = document.querySelector('#settings');
 const fields = form.elements;
 const status = document.querySelector('#status');
+const period = document.querySelector('#period');
+const pause = document.querySelector('[name=paused]');
+const nextButton = document.querySelector('#next-chat');
+const stopButton = document.querySelector('#stop-chat');
+let savedSettings = { ...companionDefaults };
 let history = {};
 let activeTab;
 let dashboardBusy = false;
+let commandInProgress = false;
+let settingsBusy = false;
 
 const formatDuration = milliseconds => {
   const seconds = Math.floor(milliseconds / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
 
+function recentDayKey(daysAgo) {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map(value => String(value).padStart(2, '0')).join('-');
+}
+
 function showHistory() {
   let chats = 0;
   let duration = 0;
   const counts = new Map();
-  for (const day of Object.values(history)) {
+  const firstDay = recentDayKey(period.value === 'week' ? 6 : 0);
+  const today = recentDayKey(0);
+  for (const [date, day] of Object.entries(history)) {
+    if (period.value !== 'all' && (date < firstDay || date > today)) continue;
     chats += day.chats;
     duration += day.duration;
     for (const { country, count } of day.countries) {
@@ -23,6 +40,7 @@ function showHistory() {
   }
   document.querySelector('#total').textContent = chats;
   document.querySelector('#average').textContent = formatDuration(chats ? duration / chats : 0);
+  document.querySelector('#duration').textContent = formatDuration(duration);
   const rows = [...counts].sort((a, b) => b[1] - a[1])
     .map(([country, count]) => `${country} · ${count}`);
   document.querySelector('#counts').replaceChildren(
@@ -35,14 +53,62 @@ function showHistory() {
 }
 
 async function showCurrent() {
-  if (activeTab == null || dashboardBusy) return;
+  if (dashboardBusy || commandInProgress) return;
   dashboardBusy = true;
   try {
-    const chat = await chrome.tabs.sendMessage(activeTab, { type: 'current-chat' }).catch(() => null);
+    const state = activeTab == null ? null :
+      await chrome.tabs.sendMessage(activeTab, { type: 'current-chat' }).catch(() => null);
+    const chat = state?.chat;
+    const connection = document.querySelector('#connection');
+    connection.textContent = state ? (chat ? 'Chat active' : 'OmeTV ready') : 'Open OmeTV';
+    connection.dataset.live = Boolean(chat);
     document.querySelector('#country').textContent = chat ? chat.country || 'Country unknown' : 'No active chat';
     document.querySelector('#timer').textContent = formatDuration(chat ? Math.max(0, Date.now() - chat.started) : 0);
+    nextButton.disabled = commandInProgress || !state?.canNext;
+    stopButton.disabled = commandInProgress || !state?.canStop;
   } finally {
     dashboardBusy = false;
+  }
+}
+
+async function sendControl(action) {
+  if (activeTab == null || commandInProgress) return;
+  commandInProgress = true;
+  nextButton.disabled = true;
+  stopButton.disabled = true;
+  try {
+    const result = await chrome.tabs.sendMessage(activeTab, { type: 'popup-control', action }).catch(() => null);
+    status.textContent = result?.ok ? (action === 'next' ? 'Next requested.' : 'Stop requested.') :
+      'That control is unavailable on this page.';
+  } finally {
+    commandInProgress = false;
+    await showCurrent();
+  }
+}
+
+function refreshFilter() {
+  pause.checked = savedSettings.paused;
+  const label = !savedSettings.autoSkip ? 'Auto-skip is off' :
+    savedSettings.paused ? 'Auto-skip is paused' :
+    !savedSettings.countries.length ? 'Add countries to activate your rule' :
+    savedSettings.mode === 'allow' ? 'Only allowing listed countries' : 'Skipping listed countries';
+  document.querySelector('#filter-status').textContent = label;
+}
+
+async function writeSettings(nextSettings, confirmation) {
+  if (settingsBusy) return;
+  settingsBusy = true;
+  pause.disabled = true;
+  try {
+    await chrome.storage.local.set({settings: nextSettings});
+    savedSettings = nextSettings;
+    status.textContent = confirmation;
+  } catch {
+    status.textContent = 'Could not save controls.';
+  } finally {
+    settingsBusy = false;
+    pause.disabled = false;
+    refreshFilter();
   }
 }
 
@@ -52,14 +118,12 @@ function saveSettings() {
     return;
   }
   const countries = [...new Set(fields.countries.value.split(/[\n,]+/)
-    .map(name => name.trim().slice(0, 80)).filter(Boolean))];
-  return chrome.storage.local.set({
-    settings: {
-      next: fields.next.value, stop: fields.stop.value, mode: fields.mode.value,
-      autoSkip: fields.autoSkip.checked, paused: fields.paused.checked, countries
-    }
-  }).then(() => { status.textContent = 'Controls saved.'; })
-    .catch(() => { status.textContent = 'Could not save controls.'; });
+    .map(name => name.trim().slice(0, 80).toLowerCase()).filter(Boolean))];
+  return writeSettings({
+    ...savedSettings,
+    next: fields.next.value, stop: fields.stop.value, mode: fields.mode.value,
+    autoSkip: fields.autoSkip.checked, countries
+  }, 'Controls saved.');
 }
 
 for (const field of [fields.next, fields.stop]) {
@@ -74,22 +138,26 @@ for (const field of [fields.next, fields.stop]) {
 }
 
 form.addEventListener('submit', event => { event.preventDefault(); saveSettings(); });
-fields.paused.addEventListener('change', async () => {
-  const paused = fields.paused.checked;
-  fields.paused.disabled = true;
-  try {
-    const saved = await chrome.storage.local.get('settings');
-    await chrome.storage.local.set({
-      settings: { ...companionDefaults, ...saved.settings, paused }
-    });
-    status.textContent = paused ? 'Auto-skip paused.' : 'Auto-skip pause removed.';
-  } catch {
-    fields.paused.checked = !paused;
-    status.textContent = 'Could not update auto-skip.';
-  } finally {
-    fields.paused.disabled = false;
-  }
+pause.addEventListener('change', () => {
+  const paused = pause.checked;
+  writeSettings({ ...savedSettings, paused }, paused ? 'Auto-skip paused.' : 'Auto-skip pause removed.');
 });
+
+for (const [button, action] of [[nextButton, 'next'], [stopButton, 'stop']]) {
+  button.addEventListener('click', () => sendControl(action));
+}
+period.addEventListener('change', showHistory);
+
+for (const id of ['overview', 'settings']) {
+  document.querySelector(`#${id}-tab`).addEventListener('click', () => {
+    const overview = id === 'overview';
+    document.querySelector('#overview').hidden = !overview;
+    document.querySelector('#controls').hidden = overview;
+    document.querySelector('#overview-tab').setAttribute('aria-pressed', overview);
+    document.querySelector('#settings-tab').setAttribute('aria-pressed', !overview);
+    status.textContent = '';
+  });
+}
 
 document.querySelector('#clear').addEventListener('click', async () => {
   if (!confirm('Clear all saved chat history?')) return;
@@ -118,12 +186,13 @@ document.querySelector('#export').addEventListener('click', () => {
 
 (async () => {
   const saved = await chrome.storage.local.get(['settings', 'history']);
-  const settings = { ...companionDefaults, ...saved.settings };
+  savedSettings = { ...companionDefaults, ...saved.settings };
   history = saved.history || {};
-  for (const name of ['next', 'stop', 'mode']) fields[name].value = settings[name];
-  for (const name of ['autoSkip', 'paused']) fields[name].checked = settings[name];
-  fields.countries.value = settings.countries.join('\n');
+  for (const name of ['next', 'stop', 'mode']) fields[name].value = savedSettings[name];
+  fields.autoSkip.checked = savedSettings.autoSkip;
+  fields.countries.value = savedSettings.countries.join('\n');
   showHistory();
+  refreshFilter();
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.history) {
       history = changes.history.newValue || {};

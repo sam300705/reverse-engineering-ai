@@ -9,39 +9,67 @@
   <script src="popup.js" defer></script>
 </head>
 <body>
-  <header><h1>Chat Companion</h1><span id="country">No active chat</span></header>
+  <header class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <div><h1>Chat Companion</h1><p>for OmeTV</p></div>
+    <span id="connection" class="connection">Checking tab…</span>
+  </header>
+  <nav class="views" aria-label="Popup views">
+    <button id="overview-tab" type="button" aria-controls="overview" aria-pressed="true">Overview</button>
+    <button id="settings-tab" type="button" aria-controls="controls" aria-pressed="false">Settings</button>
+  </nav>
   <main>
-    <dl class="stats">
-      <div><dt>Current chat</dt><dd id="timer">0:00</dd></div>
-      <div><dt>Completed</dt><dd id="total">0</dd></div>
-      <div><dt>Avg. duration</dt><dd id="average">0:00</dd></div>
-    </dl>
-    <section>
-      <h2>Country counts</h2>
-      <ul id="counts"><li>No completed chats</li></ul>
-    </section>
-    <form id="settings">
-      <h2>Chat controls</h2>
-      <div class="keys">
-        <label>Next key<input name="next" readonly></label>
-        <label>Stop key<input name="stop" readonly></label>
-      </div>
-      <p class="hint">Focus a key field, then press the key you want.</p>
-      <label class="switch"><input type="checkbox" name="autoSkip"> Enable auto-skip</label>
-      <label class="switch"><input type="checkbox" name="paused"> Pause auto-skip</label>
-      <label>Country filter
-        <select name="mode">
-          <option value="block">Skip listed countries</option>
-          <option value="allow">Only allow listed countries</option>
-        </select>
+    <div id="overview">
+      <section class="live" aria-labelledby="live-title">
+        <h2 id="live-title">Current chat</h2>
+        <div class="live-row"><strong id="country">No active chat</strong><time id="timer">0:00</time></div>
+        <div class="actions">
+          <button id="next-chat" class="primary" type="button" disabled>Next chat <span aria-hidden="true">→</span></button>
+          <button id="stop-chat" type="button" disabled>Stop</button>
+        </div>
+      </section>
+      <label class="pause"><span><strong>Pause auto-skip</strong><small id="filter-status">Auto-skip is off</small></span>
+        <input type="checkbox" name="paused" role="switch" aria-describedby="filter-status">
       </label>
-      <label>Countries<textarea name="countries" rows="2" placeholder="One country per line"></textarea></label>
-      <button type="submit" class="primary">Save controls</button>
-    </form>
-    <footer>
-      <button type="button" id="export">Export CSV</button>
-      <button type="button" id="clear">Clear history</button>
-    </footer>
+      <section aria-labelledby="history-title" class="history">
+        <div class="section-head">
+          <h2 id="history-title">Chat history</h2>
+          <label class="sr-only" for="period">History period</label>
+          <select id="period"><option value="all">All time</option><option value="week">Last 7 days</option><option value="today">Today</option></select>
+        </div>
+        <dl class="stats">
+          <div><dt>Completed</dt><dd id="total">0</dd></div>
+          <div><dt>Avg. duration</dt><dd id="average">0:00</dd></div>
+          <div><dt>Chat time</dt><dd id="duration">0:00</dd></div>
+        </dl>
+        <h3>Chats by country</h3>
+        <ul id="counts"><li>No completed chats</li></ul>
+      </section>
+      <footer>
+        <button type="button" id="export">Export all CSV</button>
+        <button type="button" id="clear">Clear history</button>
+      </footer>
+    </div>
+    <section id="controls" class="history" aria-labelledby="settings-title" hidden>
+      <h2 id="settings-title">Chat controls</h2>
+      <form id="settings">
+        <div class="keys">
+          <label>Next key<input name="next" aria-describedby="key-hint" readonly></label>
+          <label>Stop key<input name="stop" aria-describedby="key-hint" readonly></label>
+        </div>
+        <p class="hint" id="key-hint">Focus a shortcut field and press a key.</p>
+        <label class="check"><input type="checkbox" name="autoSkip"> Enable country auto-skip</label>
+        <label>Country rule
+          <select name="mode">
+            <option value="block">Skip listed countries</option>
+            <option value="allow">Only allow listed countries</option>
+          </select>
+        </label>
+        <label>Countries<textarea name="countries" rows="3" placeholder="One country per line"></textarea></label>
+        <p class="hint">Empty lists leave chats alone. Country names follow the label OmeTV shows.</p>
+        <button type="submit" class="primary">Save controls</button>
+      </form>
+    </section>
     <p id="status" role="status"></p>
   </main>
 </body>
